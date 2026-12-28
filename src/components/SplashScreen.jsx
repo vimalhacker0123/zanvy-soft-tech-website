@@ -1,198 +1,211 @@
-import React, { useEffect, useState } from "react";
-import { Sparkles, Code2, Cpu, Cloud, CheckCircle2 } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { ArrowUpRight } from "lucide-react";
 
-const BOOT_PHASES = [
-  { label: "Workspace Canvas", icon: Code2 },
-  { label: "Accent Engine", icon: Sparkles },
-  { label: "Cloud & Courses", icon: Cloud },
-  { label: "Placement Hub", icon: Cpu },
+const MODULES = [
+  { key: "CODE", label: "Workspace" },
+  { key: "LABS", label: "Practice" },
+  { key: "CLOUD", label: "Projects" },
+  { key: "CAREER", label: "Placement" },
 ];
 
-export default function SplashScreen({ duration = 3800, onFinish }) {
-  const [closing, setClosing] = useState(false);
-  const [progress, setProgress] = useState(0);
+export default function SplashScreen({
+  duration = 2800,
+  onFinish,
+  brandTitle = "ZanvySoftTech",
+}) {
+  const [step, setStep] = useState(0); // 0..4
+  const [progress, setProgress] = useState(0); // 0..1
+  const [opening, setOpening] = useState(false);
+  const [gone, setGone] = useState(false);
+
+  const onFinishRef = useRef(onFinish);
+  const doneRef = useRef(false);
+  const exitTimerRef = useRef(null);
 
   useEffect(() => {
-    const startTime = performance.now();
-    let rafId = null;
+    onFinishRef.current = onFinish;
+  }, [onFinish]);
 
-    const tick = (now) => {
-      const elapsed = now - startTime;
-      const pct = Math.min(
-        100,
-        Math.round((elapsed / Math.max(600, duration - 250)) * 100)
-      );
-      setProgress(pct);
-      if (elapsed < duration) {
-        rafId = requestAnimationFrame(tick);
+  const triggerExit = () => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    setProgress(1);
+    setStep(MODULES.length);
+    setOpening(true);
+    exitTimerRef.current = setTimeout(() => {
+      setGone(true);
+      onFinishRef.current?.();
+    }, 680);
+  };
+
+  useEffect(() => {
+    const start = performance.now();
+    const span = Math.max(900, duration - 680);
+    let raf = 0;
+
+    const frame = (now) => {
+      const ratio = Math.min(1, (now - start) / span);
+      setProgress(ratio);
+      setStep(Math.min(MODULES.length, Math.floor(ratio * (MODULES.length + 0.01))));
+
+      if (ratio < 1) {
+        raf = requestAnimationFrame(frame);
+      } else {
+        triggerExit();
       }
     };
 
-    rafId = requestAnimationFrame(tick);
-
-    const fadeTimer = setTimeout(
-      () => setClosing(true),
-      Math.max(400, duration - 450)
-    );
-    const doneTimer = setTimeout(() => {
-      onFinish?.();
-    }, duration);
+    raf = requestAnimationFrame(frame);
 
     return () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      clearTimeout(fadeTimer);
-      clearTimeout(doneTimer);
+      cancelAnimationFrame(raf);
+      if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
     };
-  }, [duration, onFinish]);
+  }, [duration]);
 
-  const radius = 44;
-  const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference - (progress / 100) * circumference;
-  const activePhaseIdx = Math.min(
-    BOOT_PHASES.length - 1,
-    Math.floor((progress / 100) * BOOT_PHASES.length)
-  );
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === "Escape" || e.key === "Enter") {
+        e.preventDefault();
+        triggerExit();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  if (gone) return null;
+
+  const dashOffset = 100 - progress * 100;
 
   return (
     <div
       role="status"
       aria-live="polite"
-      aria-label="Loading ZanvySoftTech"
-      className={`fixed inset-0 z-[999] flex items-center justify-center bg-[#050818] text-white px-6 overflow-hidden transition-opacity duration-500 ${
-        closing ? "opacity-0 pointer-events-none" : "opacity-100"
-      }`}
+      aria-label={`Loading ${brandTitle}`}
+      className="fixed inset-0 z-[999] flex flex-col justify-between overflow-hidden select-none"
     >
       <style>{`
-        @keyframes zstAuroraShift {
-          0%, 100% { transform: translate(-8%, -6%) scale(1); }
-          50% { transform: translate(8%, 6%) scale(1.12); }
-        }
-        @keyframes zstSatelliteSpin {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-        @keyframes zstFloatSoft {
-          0%, 100% { transform: translateY(0px); }
-          50% { transform: translateY(-5px); }
+        @media (prefers-reduced-motion: reduce) {
+          .zst-shutter { transition-duration: 150ms !important; }
         }
       `}</style>
 
-      {/* Aurora Mesh Background */}
+      {/* Center Seam: Monogram Draw + Expanding Laser Line */}
       <div
         aria-hidden="true"
-        style={{ animation: "zstAuroraShift 7s ease-in-out infinite" }}
-        className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-indigo-600/30 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        style={{ animation: "zstAuroraShift 9s ease-in-out infinite reverse" }}
-        className="pointer-events-none absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-cyan-500/25 blur-3xl"
-      />
-
-      {/* Glass Showcase Card */}
-      <div
-        style={{ animation: "zstFloatSoft 3.4s ease-in-out infinite" }}
-        className="relative w-full max-w-md rounded-[2rem] border border-white/15 bg-white/[0.06] backdrop-blur-2xl p-8 shadow-[0_24px_80px_rgba(0,0,0,0.65)] text-center"
+        className={`pointer-events-none fixed inset-0 z-20 flex flex-col items-center justify-center transition-opacity duration-300 ${
+          opening ? "opacity-0 scale-95" : "opacity-100 scale-100"
+        }`}
       >
-        {/* Top Tag */}
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[11px] font-semibold tracking-wider uppercase bg-cyan-400/15 border border-cyan-300/30 text-cyan-200">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-          Puducherry IT Hub
-        </div>
-
-        {/* Circular SVG Ring + Orbiting Satellite + Z Core */}
-        <div className="relative mx-auto mt-6 w-32 h-32 flex items-center justify-center">
-          <svg
-            viewBox="0 0 112 112"
-            className="w-full h-full -rotate-90"
-            aria-hidden="true"
-          >
+        <div className="relative flex items-center justify-center w-20 h-20 rounded-2xl bg-[#090b10] border border-emerald-400/35 shadow-[0_0_40px_rgba(16,185,129,0.2)]">
+          <svg viewBox="0 0 40 40" fill="none" className="w-11 h-11">
+            <path
+              d="M9 11 H31 L9 29 H31"
+              stroke="rgba(255,255,255,0.12)"
+              strokeWidth="4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M9 11 H31 L9 29 H31"
+              pathLength="100"
+              stroke="url(#zstStroke)"
+              strokeWidth="4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeDasharray="100"
+              strokeDashoffset={dashOffset}
+            />
             <defs>
-              <linearGradient id="zstRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#6366f1" />
-                <stop offset="55%" stopColor="#22d3ee" />
-                <stop offset="100%" stopColor="#34d399" />
+              <linearGradient id="zstStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#34d399" />
+                <stop offset="100%" stopColor="#22d3ee" />
               </linearGradient>
             </defs>
-            <circle
-              cx="56"
-              cy="56"
-              r={radius}
-              fill="none"
-              stroke="rgba(255,255,255,0.12)"
-              strokeWidth="5"
-            />
-            <circle
-              cx="56"
-              cy="56"
-              r={radius}
-              fill="none"
-              stroke="url(#zstRingGrad)"
-              strokeWidth="5"
-              strokeLinecap="round"
-              strokeDasharray={circumference}
-              strokeDashoffset={dashOffset}
-              className="transition-[stroke-dashoffset] duration-150 ease-out"
-            />
           </svg>
-
-          {/* Orbiting Dot */}
-          <div
-            aria-hidden="true"
-            style={{ animation: "zstSatelliteSpin 3.2s linear infinite" }}
-            className="pointer-events-none absolute inset-1"
-          >
-            <span className="block mx-auto w-2.5 h-2.5 rounded-full bg-cyan-300 shadow-[0_0_12px_#22d3ee]" />
-          </div>
-
-          {/* Center Brand Mark */}
-          <div className="absolute w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-600 via-blue-600 to-cyan-500 flex flex-col items-center justify-center shadow-lg">
-            <svg viewBox="0 0 32 32" fill="none" className="w-8 h-8">
-              <path
-                d="M6.5 7H25.5V11.4L12.6 20.6H25.5V25H6.5V20.6L19.4 11.4H6.5V7Z"
-                fill="#ffffff"
-              />
-            </svg>
-            <span className="text-[10px] font-bold text-cyan-100 leading-none">
-              {progress}%
-            </span>
-          </div>
         </div>
 
-        {/* Title */}
-        <h1 className="mt-5 text-2xl font-extrabold tracking-tight">
-          Zanvy<span className="text-cyan-400">SoftTech</span>
-        </h1>
-        <p className="mt-1 text-xs text-slate-300">
-          Learn. Build. Get Placed in Top IT Companies.
-        </p>
+        {/* Center Laser Seam */}
+        <div className="fixed left-0 right-0 top-1/2 -translate-y-1/2 -z-10 flex justify-center">
+          <div
+            className="h-[2px] bg-gradient-to-r from-transparent via-emerald-400 to-transparent shadow-[0_0_14px_#34d399]"
+            style={{ width: `${Math.max(8, progress * 100)}%` }}
+          />
+        </div>
+      </div>
 
-        {/* 2x2 Live Module Chips */}
-        <div className="mt-6 grid grid-cols-2 gap-2 text-left">
-          {BOOT_PHASES.map((phase, idx) => {
-            const Icon = phase.icon;
-            const done = idx < activePhaseIdx || progress === 100;
-            const active = idx === activePhaseIdx && progress < 100;
-            return (
-              <div
-                key={phase.label}
-                className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-medium transition-all ${
-                  active
-                    ? "bg-cyan-500/20 border-cyan-300/60 text-white"
-                    : done
-                    ? "bg-emerald-500/15 border-emerald-400/35 text-emerald-200"
-                    : "bg-white/[0.03] border-white/10 text-slate-400"
-                }`}
-              >
-                {done ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                ) : (
-                  <Icon className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-                )}
-                <span className="truncate">{phase.label}</span>
-              </div>
-            );
-          })}
+      {/* Top Shutter */}
+      <div
+        className={`zst-shutter relative flex-1 bg-[#090b10] border-b border-white/10 transition-transform duration-700 ease-[cubic-bezier(0.76,0,0.24,1)] ${
+          opening ? "-translate-y-full" : "translate-y-0"
+        }`}
+      >
+        <div className="max-w-xl mx-auto h-full px-6 pt-10 pb-14 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-xs font-mono text-zinc-500">
+            <span className="tracking-[0.2em] uppercase text-emerald-400/90">
+              Puducherry
+            </span>
+            <button
+              type="button"
+              disabled={opening}
+              onClick={triggerExit}
+              className="inline-flex items-center gap-1 text-zinc-300 hover:text-white disabled:opacity-40 transition-colors cursor-pointer"
+            >
+              <span>skip</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="text-center">
+            <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white">
+              Zanvy<span className="text-emerald-400">SoftTech</span>
+            </h1>
+            <p className="mt-2 text-xs sm:text-sm text-zinc-400">
+              Build skills that get you hired.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Shutter */}
+      <div
+        className={`zst-shutter relative flex-1 bg-[#0d1017] border-t border-white/10 transition-transform duration-700 ease-[cubic-bezier(0.76,0,0.24,1)] ${
+          opening ? "translate-y-full" : "translate-y-0"
+        }`}
+      >
+        <div className="max-w-xl mx-auto h-full px-6 pt-14 pb-10 flex flex-col justify-between">
+          {/* 4-Step Segmented Tiles */}
+          <div className="grid grid-cols-4 gap-2 sm:gap-3">
+            {MODULES.map((mod, idx) => {
+              const active = idx < step;
+              const current = idx === step && progress < 1;
+              return (
+                <div
+                  key={mod.key}
+                  className={`rounded-xl border px-2 py-3 text-center transition-all duration-300 ${
+                    active
+                      ? "bg-emerald-500/15 border-emerald-400/50 text-emerald-200 shadow-[0_0_20px_rgba(16,185,129,0.12)]"
+                      : current
+                      ? "bg-white/[0.06] border-cyan-400/50 text-white"
+                      : "bg-white/[0.02] border-white/10 text-zinc-500"
+                  }`}
+                >
+                  <div className="font-mono text-[10px] font-bold tracking-wider">
+                    {mod.key}
+                  </div>
+                  <div className="mt-1 text-[10px] sm:text-xs opacity-80 truncate">
+                    {mod.label}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <p className="text-center font-mono text-[11px] text-zinc-500">
+            Press <kbd className="text-zinc-300">Enter</kbd> or{" "}
+            <kbd className="text-zinc-300">Esc</kbd> to skip
+          </p>
         </div>
       </div>
     </div>
